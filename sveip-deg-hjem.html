@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sveip deg hjem – prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --skog:#1F4D3A; --skog2:#2E6A51; --sol:#FFB86B; --sol-lys:#FFF1DF; --havre:#FBF6EE;
+    --himmel:#CFE6F2; --blekk:#1E2A24; --graa:#5B6B62; --linje:#E3DACB; --mint:#E8F1EC;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#E9E4DA;font-family:'DM Sans',sans-serif;color:var(--blekk)}
+  button{font-family:inherit;cursor:pointer}
+  button:disabled{opacity:.4;cursor:default}
+  h1,h2{font-family:'Fraunces',serif;margin:0}
+  #app{width:390px;height:844px;background:var(--havre);position:relative;overflow:hidden;border-radius:36px;box-shadow:0 20px 60px rgba(0,0,0,.18)}
+  @media (max-width:430px){ body{display:block} #app{width:100vw;height:100vh;border-radius:0;box-shadow:none} }
+  .skjerm{height:100%;display:flex;flex-direction:column;padding:50px 20px 26px;gap:12px}
+  .muted{color:var(--graa)}
+  .kort{background:#fff;border-radius:20px;padding:14px 16px}
+  .valg{height:44px;border-radius:14px;font-size:15px;border:1.5px solid var(--linje);background:#fff;color:var(--blekk)}
+  .valg.pa{border:none;background:var(--skog);color:#fff;font-weight:700}
+  .chip{border:1.5px solid #6FA287;background:transparent;color:#fff;border-radius:16px;padding:6px 11px;font-size:13px}
+  .chip.pa{border-color:var(--sol);background:var(--sol);color:var(--blekk);font-weight:700}
+  .knapp{height:56px;border-radius:28px;border:none;font-size:18px;font-weight:700}
+  .knapp.sol{background:var(--sol);color:var(--blekk)}
+  .knapp.skog{background:var(--skog);color:#fff}
+  .knapp.omriss{background:transparent;border:2px solid var(--skog);color:var(--skog);height:52px;font-size:16px}
+  .lenke{border:none;background:transparent;color:var(--skog);font-size:15px;font-weight:700;height:44px}
+  .tag{border-radius:20px;padding:5px 11px;font-size:13px;font-weight:500}
+  .tag.sol{background:var(--sol-lys);color:#8A4B08}
+  .tag.him{background:#E4F1F8;color:#1D5470}
+  .tag.grn{background:var(--mint);color:var(--skog)}
+  .rund{border-radius:50%;border:none;display:flex;align-items:center;justify-content:center}
+  .eli{align-self:flex-start;max-width:84%;background:#fff;border-radius:18px 18px 18px 4px;padding:11px 14px;font-size:15px;line-height:1.4;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+  .meg{align-self:flex-end;max-width:78%;background:var(--skog);color:#fff;border-radius:18px 18px 4px 18px;padding:10px 14px;font-size:15px}
+  .stempel{position:absolute;font-family:'Fraunces',serif;font-size:42px;font-weight:700;border:4px solid;border-radius:12px;padding:0 10px;opacity:0;pointer-events:none}
+  .sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<div id="app" aria-live="polite"></div>
+
+<script>
+/* ---------- Data (oppdiktet eksempelprosjekt) ---------- */
+const APTS = [
+  { id:'1A', etg:1, col:0, m2:42, sov:1, garasje:false, sol:'Morgensol',      solFra:6,  solTil:11, utsikt:'Bakgården', pris:3900000, marked:4350000, pop:2,  wall:'#F3E6D3', view:'gard' },
+  { id:'2B', etg:2, col:1, m2:58, sov:2, garasje:true,  sol:'Kveldssol',      solFra:15, solTil:21, utsikt:'Parken',    pris:5100000, marked:5700000, pop:6,  wall:'#F7E3C8', view:'park' },
+  { id:'2C', etg:2, col:2, m2:64, sov:2, garasje:true,  sol:'Formiddagssol',  solFra:9,  solTil:14, utsikt:'Elva',      pris:5450000, marked:6000000, pop:4,  wall:'#EEE7DA', view:'elv' },
+  { id:'3A', etg:3, col:0, m2:48, sov:1, garasje:false, sol:'Kveldssol',      solFra:15, solTil:22, utsikt:'Elva',      pris:4300000, marked:4800000, pop:9,  wall:'#F6DCC0', view:'elv' },
+  { id:'3D', etg:3, col:3, m2:74, sov:3, garasje:true,  sol:'Sol hele dagen', solFra:8,  solTil:20, utsikt:'Parken',    pris:6490000, marked:7200000, pop:3,  wall:'#F7E3C8', view:'park' },
+  { id:'4B', etg:4, col:1, m2:58, sov:2, garasje:true,  sol:'Kveldssol',      solFra:15, solTil:22, utsikt:'Elva',      pris:5400000, marked:5950000, pop:12, wall:'#F6D9B5', view:'elv' },
+  { id:'4C', etg:4, col:2, m2:82, sov:3, garasje:true,  sol:'Morgensol',      solFra:6,  solTil:12, utsikt:'Byen',      pris:7200000, marked:7950000, pop:5,  wall:'#ECE4D6', view:'by' },
+  { id:'5A', etg:5, col:0, m2:61, sov:2, garasje:false, sol:'Kveldssol',      solFra:16, solTil:22, utsikt:'Fjorden',   pris:5900000, marked:6650000, pop:15, wall:'#F6DCC0', view:'fjord' }
+];
+const VIEWS = {
+  gard:{ path:'M174 150 H318 V182 H174 Z', color:'#B9C4B0' },
+  park:{ path:'M174 160 Q 200 120 230 150 Q 260 115 290 148 Q 305 130 318 140 V182 H174 Z', color:'#7FB58F' },
+  elv:{ path:'M174 150 Q 220 140 260 152 T 318 146 V182 H174 Z', color:'#6FA9C8' },
+  by:{ path:'M174 182 V140 H196 V120 H214 V150 H238 V110 H258 V145 H282 V128 H300 V150 H318 V182 Z', color:'#9AA5B1' },
+  fjord:{ path:'M174 130 L210 108 L240 128 L270 104 L318 132 V182 H174 Z', color:'#5E9AB8' }
+};
+const NAER = ['Park og natur','Kollektiv','Butikk','Barnehage','Kafeer'];
+
+/* ---------- Hjelpere ---------- */
+const kr = n => Math.round(n).toLocaleString('nb-NO').replace(/ | /g,' ') + ' kr';
+const byId = id => APTS.find(a => a.id === id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const ICON = {
+  hus:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFB86B" stroke-width="2.2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-5h4v5"/></svg>',
+  x:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5B6B62" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  stjerne:'<svg width="22" height="22" viewBox="0 0 24 24" fill="#1E2A24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
+  hjerte:(c,s)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${c}" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.4 5 7 5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.6 0 5.8 3.6 4.5 6.8C19.5 16.4 12 21 12 21z"/></svg>`,
+  pil:c=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`,
+  hake:'<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1E2A24" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',
+  nokkel:'<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#1E2A24" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2"/></svg>',
+  opp:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1E2A24" stroke-width="2.6" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
+  ned:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1E2A24" stroke-width="2.6" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  tilbake:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F4D3A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>'
+};
+
+/* ---------- Tilstand ---------- */
+const fresh = () => ({ screen:'velkommen', maxPris:6000000, sov:2, garasje:true,
+  naer:{ 'Park og natur':true, 'Kollektiv':true }, deck:[], idx:0, liked:[], stars:{}, matchId:null, chat:[] });
+let S = fresh();
+function set(patch){ Object.assign(S, patch); render(); }
+
+/* ---------- Logikk ---------- */
+function score(a){
+  let s = a.pris <= S.maxPris ? 3 : -3;
+  if (S.sov === 3 ? a.sov >= 3 : a.sov === S.sov) s += 2;
+  if (S.garasje) s += a.garasje ? 1 : -1;
+  return s;
+}
+function fit(a){
+  if (a.pris > S.maxPris) return ['Over budsjettet ditt', '#A8460F'];
+  const sovOk = S.sov === 3 ? a.sov >= 3 : a.sov === S.sov;
+  if (sovOk && (!S.garasje || a.garasje)) return ['Passer alle ønskene dine', '#1F4D3A'];
+  return ['Passer delvis med ønskene dine', '#5B6B62'];
+}
+function startSveip(){ set({ screen:'sveip', idx:0, deck:[...APTS].sort((a,b)=>score(b)-score(a)).map(a=>a.id) }); }
+function lik(stjerne){
+  const id = S.deck[S.idx];
+  const liked = S.liked.filter(x => x !== id);
+  const stars = { ...S.stars };
+  if (stjerne){ liked.unshift(id); stars[id] = true; } else liked.push(id);
+  set({ liked, stars, idx:S.idx+1, screen:'match', matchId:id,
+    chat:[{ fra:'eli', tekst:`Hei! Jeg er Eli, og jeg kjenner leilighet ${id} godt. Hva lurer du på?` }] });
+}
+function nei(){ set({ idx:S.idx+1 }); }
+function svar(type){
+  const a = byId(S.matchId), chat = [...S.chat];
+  const spm = { sol:'Når får jeg sol?', spar:'Hva sparer jeg egentlig?', plan:'Vis plantegning', omr:'Hvordan er området?' }[type];
+  chat.push({ fra:'meg', tekst:spm });
+  if (type === 'sol') chat.push({ fra:'eli', tekst:`${a.sol}: i juni har du sol fra ca. kl. ${a.solFra} til ${a.solTil}.`, sol:[a.solFra, a.solTil] });
+  if (type === 'spar') chat.push({ fra:'eli', tekst:`Markedsprisen er anslått til ${kr(a.marked)}. Du betaler innkjøpsprisen, ${kr(a.pris)}, fordi det ikke er megler eller påslag. Det er ${kr(a.marked-a.pris)} spart.` });
+  if (type === 'plan') chat.push({ fra:'eli', tekst:`Her er en enkel skisse av ${a.id} (${a.m2} m²):`, plan:true });
+  if (type === 'omr'){
+    const n = NAER.filter(k => S.naer[k]);
+    chat.push({ fra:'eli', tekst:`Du har 4 min til T-banen og 12 min til sentrum. Utsikten er mot ${a.utsikt.toLowerCase()}.` + (n.length ? ` Du sa at ${n.join(' og ').toLowerCase()} er viktig, og det har området rundt Elvebredden.` : '') });
+  }
+  set({ chat });
+}
+function sendEgen(){
+  const inp = document.getElementById('q'); const t = inp && inp.value.trim(); if (!t) return;
+  set({ chat:[...S.chat, { fra:'meg', tekst:t }, { fra:'eli', tekst:'Godt spørsmål! I prototypen svarer jeg bare på knappene under, men i den ferdige appen svarer jeg ut fra prosjektdataene.' }] });
+}
+function flytt(i, d){ const l = [...S.liked], j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; set({ liked:l }); }
+
+/* ---------- Skjermer ---------- */
+function velkommen(){ return `
+<div class="skjerm" style="background:var(--skog);color:#fff;padding:60px 28px 34px;gap:20px">
+  <div style="display:flex;align-items:center;gap:8px;font-weight:500">${ICON.hus}Eier</div>
+  <div style="align-self:flex-start;background:rgba(255,184,107,.18);color:#FFCF96;border-radius:20px;padding:6px 12px;font-size:13px;font-weight:500">Tilbudet ditt gjelder i 6 dager til</div>
+  <h1 style="font-size:40px;line-height:1.05">Hei Maria!<br>${APTS.length} leiligheter venter på deg.</h1>
+  <p style="margin:0;font-size:17px;line-height:1.45;color:#D7E6DD">Sveip gjennom Elvebredden og kjenn etter. Ingen visning, ingen megler, bare magefølelsen.</p>
+  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center">
+    <svg width="300" height="270" viewBox="0 0 320 300" aria-hidden="true">
+      <circle cx="250" cy="70" r="38" fill="#FFB86B"/><rect x="70" y="90" width="170" height="180" rx="8" fill="#FBF6EE"/>
+      <g fill="#CFE6F2"><rect x="88" y="108" width="30" height="26" rx="4"/><rect x="140" y="108" width="30" height="26" rx="4"/><rect x="192" y="108" width="30" height="26" rx="4" fill="#FFB86B"/><rect x="88" y="150" width="30" height="26" rx="4"/><rect x="140" y="150" width="30" height="26" rx="4" fill="#FFB86B"/><rect x="192" y="150" width="30" height="26" rx="4"/><rect x="88" y="192" width="30" height="26" rx="4" fill="#FFB86B"/><rect x="140" y="192" width="30" height="26" rx="4"/><rect x="192" y="192" width="30" height="26" rx="4"/></g>
+      <rect x="138" y="232" width="34" height="38" rx="4" fill="#2E6A51"/><circle cx="44" cy="230" r="30" fill="#3E8463"/><circle cx="276" cy="236" r="24" fill="#3E8463"/>
+      <path d="M0 272 H320 V300 H0 Z" fill="#2E6A51"/><path d="M0 284 Q 40 278 80 284 T 160 284 T 240 284 T 320 284" fill="none" stroke="#CFE6F2" stroke-width="3"/>
+    </svg>
+  </div>
+  <button class="knapp sol" data-a="pref">Kom i gang</button>
+  <div style="text-align:center;font-size:14px;color:#D7E6DD">Tar ca. 5 minutter</div>
+</div>`; }
+
+function pref(){ return `
+<div class="skjerm">
+  <div><h1 style="font-size:28px;line-height:1.1">Hva er viktig for deg?</h1>
+  <p class="muted" style="margin:4px 0 0;font-size:14px">Vi viser leilighetene som passer best først.</p></div>
+  <div class="kort">
+    <label for="pris" style="display:flex;justify-content:space-between;align-items:baseline"><b>Pris</b><span style="font-size:14px">maks <b id="prisTxt">${kr(S.maxPris)}</b></span></label>
+    <input id="pris" type="range" min="4000000" max="8000000" step="250000" value="${S.maxPris}" style="width:100%;margin:12px 0 2px;accent-color:var(--skog)">
+    <div class="muted" style="display:flex;justify-content:space-between;font-size:12px"><span>4 mill.</span><span>8 mill.</span></div>
+  </div>
+  <div class="kort" style="display:flex;flex-direction:column;gap:12px">
+    <div><b style="display:block;margin-bottom:8px">Antall soverom</b>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+        ${[1,2,3].map(n=>`<button class="valg ${S.sov===n?'pa':''}" data-a="sov" data-v="${n}">${n===3?'3+':n}</button>`).join('')}
+      </div></div>
+    <div><b style="display:block;margin-bottom:8px">Garasje</b>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">
+        <button class="valg ${S.garasje?'pa':''}" data-a="gar" data-v="1">Ja, takk</button>
+        <button class="valg ${!S.garasje?'pa':''}" data-a="gar" data-v="0">Ikke viktig</button>
+      </div></div>
+  </div>
+  <div class="kort" style="background:var(--skog);color:#fff;display:flex;flex-direction:column;gap:10px">
+    <b>Området rundt Elvebredden</b>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">
+      ${[['4 min','til T-bane'],['8 min','til tog'],['12 min','til sentrum']].map(([t,l])=>`<div style="background:var(--skog2);border-radius:14px;padding:8px 4px"><div style="font-size:17px;font-weight:700">${t}</div><div style="font-size:12px;color:#D7E6DD">${l}</div></div>`).join('')}
+    </div>
+    <div style="font-size:13px;color:#D7E6DD">Hva vil du ha i nærheten?</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">${NAER.map(k=>`<button class="chip ${S.naer[k]?'pa':''}" data-a="naer" data-v="${k}">${k}</button>`).join('')}</div>
+  </div>
+  <div style="flex:1"></div>
+  <button class="knapp sol" data-a="start">Vis leilighetene mine</button>
+</div>`; }
+
+function sveip(){
+  const id = S.deck[S.idx], a = id && byId(id);
+  const topp = `
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <div><div class="muted" style="font-size:13px">Elvebredden</div>
+      <div style="font-family:Fraunces,serif;font-size:22px;font-weight:700">${a ? `${S.idx+1} av ${S.deck.length}` : 'Ferdig'}</div></div>
+    <button data-a="fav" ${S.liked.length?'':'disabled'} style="height:44px;border-radius:22px;border:1.5px solid var(--skog);background:#fff;color:var(--skog);padding:0 14px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px">${ICON.hjerte('#1F4D3A',16)}Favoritter (${S.liked.length})</button>
+  </div>`;
+  if (!a){
+    const n = S.liked.length;
+    return `<div class="skjerm" style="padding-top:52px">${topp}
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:0 10px">
+      <div class="rund" style="width:80px;height:80px;background:var(--sol)">${ICON.hake}</div>
+      <h2 style="font-size:28px">Du har sett alle!</h2>
+      <p class="muted" style="margin:0;font-size:16px;line-height:1.45">${n ? `Du likte ${n} leilighet${n===1?'':'er'}. Nå kan du sette dem i rekkefølge.` : 'Du likte ingen denne gangen. Prøv å endre ønskene dine, eller se gjennom på nytt.'}</p>
+      <button class="knapp skog" style="width:100%" data-a="fav" ${n?'':'disabled'}>Ranger favorittene mine</button>
+      <button class="lenke" data-a="omstart">Se gjennom på nytt</button>
+      <button class="lenke" data-a="pref">Endre ønskene mine</button>
+    </div></div>`;
+  }
+  const [fitTxt, fitCol] = fit(a), v = VIEWS[a.view];
+  let fasade = '';
+  for (let r = 5; r >= 1; r--) for (let c = 0; c < 4; c++)
+    fasade += `<span style="height:8px;border-radius:2px;background:${r===a.etg&&c===a.col?'#FFB86B':'#E3DACB'}"></span>`;
+  return `
+<div class="skjerm" style="padding-top:52px;gap:14px">${topp}
+  <div style="position:relative;flex:1">
+    ${S.idx+1 < S.deck.length ? '<div style="position:absolute;inset:14px 10px 0;background:#EFE6D6;border-radius:28px;transform:rotate(3deg)"></div>' : ''}
+    <div id="kort" style="position:absolute;inset:0;background:#fff;border-radius:28px;box-shadow:0 12px 30px rgba(31,77,58,.14);overflow:hidden;display:flex;flex-direction:column;touch-action:none;user-select:none;transition:transform .25s ease">
+      <div style="position:relative;height:270px;flex-shrink:0">
+        <svg width="100%" height="270" viewBox="0 0 350 270" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustrasjon av stua i ${a.id}">
+          <rect width="350" height="270" fill="${a.wall}"/>
+          <rect x="170" y="26" width="150" height="160" rx="6" fill="#CFE6F2" stroke="#fff" stroke-width="8"/>
+          <circle cx="${a.solFra>=14?200:290}" cy="76" r="22" fill="#FFB86B"/>
+          <path d="${v.path}" fill="${v.color}"/>
+          <path d="M0 270 L0 214 L350 214 L350 270 Z" fill="#E9CFA9"/>
+          <rect x="24" y="156" width="130" height="48" rx="16" fill="#1F4D3A"/><rect x="34" y="138" width="110" height="30" rx="12" fill="#2E6A51"/>
+          <rect x="50" y="52" width="40" height="76" rx="4" fill="#fff" opacity=".7"/>
+        </svg>
+        <span style="position:absolute;top:14px;left:14px;background:rgba(255,255,255,.94);border-radius:20px;padding:6px 12px;font-size:13px;font-weight:500">${a.sol}</span>
+        <div role="img" aria-label="Plassering i bygget: ${a.etg}. etasje" style="position:absolute;top:14px;right:14px;background:#fff;border-radius:12px;padding:6px;display:grid;grid-template-columns:repeat(4,1fr);gap:3px;width:60px">${fasade}</div>
+        <div id="likStempel" class="stempel" style="left:18px;top:24px;color:var(--skog);transform:rotate(-12deg)">LIKER</div>
+        <div id="neiStempel" class="stempel" style="right:18px;top:60px;color:#B4471F;transform:rotate(12deg)">NEI</div>
+      </div>
+      <div style="padding:16px 20px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <div style="font-family:Fraunces,serif;font-size:28px;font-weight:700">Leilighet ${a.id}</div>
+          <div class="muted" style="font-size:14px">${a.etg}. etg · ${a.m2} m²</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <span class="tag sol">${a.sol}</span><span class="tag him">Utsikt: ${a.utsikt}</span>
+          <span class="tag grn">${a.sov} soverom</span>${a.garasje?'<span class="tag grn">Garasjeplass</span>':''}
+        </div>
+        <div style="font-size:13px;font-weight:700;color:${fitCol}">${fitTxt}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--skog);color:#fff;border-radius:16px;padding:11px 14px">
+          <div><div style="font-size:12px;opacity:.85">Din pris</div><div style="font-size:19px;font-weight:700">${kr(a.pris)}</div></div>
+          <div style="text-align:right"><div style="font-size:12px;opacity:.85">Du sparer</div><div style="font-size:19px;font-weight:700;color:#FFCF96">${kr(a.marked-a.pris)}</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:center;align-items:center;gap:22px">
+    <button class="rund" data-a="nei" aria-label="Nei takk" style="width:62px;height:62px;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.08)">${ICON.x}</button>
+    <button class="rund" data-a="stjerne" aria-label="Favoritt" style="width:52px;height:52px;background:var(--sol)">${ICON.stjerne}</button>
+    <button class="rund" data-a="lik" aria-label="Liker" style="width:72px;height:72px;background:var(--skog);box-shadow:0 6px 18px rgba(31,77,58,.3)">${ICON.hjerte('#fff',28)}</button>
+  </div>
+  <div class="muted" style="text-align:center;font-size:13px">Dra kortet til høyre eller venstre, eller bruk knappene</div>
+</div>`;
+}
+
+function match(){
+  const a = byId(S.matchId);
+  const plan = `<svg width="220" height="130" viewBox="0 0 220 130" role="img" aria-label="Enkel plantegning" style="margin-top:8px;display:block">
+    <rect x="2" y="2" width="216" height="126" fill="#FBF6EE" stroke="#1E2A24" stroke-width="3"/><path d="M120 2 V128 M2 70 H120 M120 60 H218" stroke="#1E2A24" stroke-width="2"/>
+    <text x="20" y="40" font-size="12" font-family="DM Sans">Stue/kjøkken</text><text x="20" y="104" font-size="12" font-family="DM Sans">Soverom</text>
+    <text x="135" y="36" font-size="12" font-family="DM Sans">${a.sov>=2?'Soverom 2':'Bod'}</text><text x="150" y="100" font-size="12" font-family="DM Sans">Bad</text></svg>`;
+  const meldinger = S.chat.map(m => {
+    let ekstra = '';
+    if (m.sol) ekstra = `<div style="margin-top:8px;height:40px;border-radius:12px;background:var(--sol-lys);position:relative;overflow:hidden">
+      <div style="position:absolute;top:0;bottom:16px;left:${(m.sol[0]-6)/18*100}%;width:${(m.sol[1]-m.sol[0])/18*100}%;background:var(--sol)"></div>
+      <div class="muted" style="position:absolute;bottom:2px;left:8px;right:8px;display:flex;justify-content:space-between;font-size:11px"><span>06</span><span>12</span><span>18</span><span>24</span></div></div>`;
+    if (m.plan) ekstra = plan;
+    return `<div class="${m.fra==='meg'?'meg':'eli'}">${esc(m.tekst)}${ekstra}</div>`;
+  }).join('');
+  const spm = [['sol','Når får jeg sol?'],['spar','Hva sparer jeg?'],['plan','Vis plantegning'],['omr','Hvordan er området?']];
+  return `
+<div style="height:100%;display:flex;flex-direction:column">
+  <div style="background:var(--sol);padding:50px 24px 20px;border-radius:0 0 30px 30px;display:flex;flex-direction:column;align-items:center;gap:8px">
+    <div style="display:flex;align-items:center">
+      <div class="rund" style="width:70px;height:70px;background:var(--skog);border:4px solid var(--havre);color:#fff;font-family:Fraunces,serif;font-size:28px;font-weight:700">M</div>
+      <div class="rund" style="width:70px;height:70px;background:var(--himmel);border:4px solid var(--havre);margin-left:-16px;font-family:Fraunces,serif;font-size:22px;font-weight:700;color:var(--skog)">${a.id}</div>
+    </div>
+    <h1 style="font-size:30px">${S.stars[a.id] ? 'Ny favoritt!' : 'Det ble en match!'}</h1>
+    <div style="font-size:15px">Leilighet ${a.id} · du sparer <b>${kr(a.marked-a.pris)}</b></div>
+  </div>
+  <div id="chat" style="flex:1;overflow-y:auto;padding:16px 20px 0;display:flex;flex-direction:column;gap:10px">${meldinger}</div>
+  <div style="padding:10px 20px 0;display:flex;gap:6px;flex-wrap:wrap">
+    ${spm.map(([k,l])=>`<button data-a="spm" data-v="${k}" style="border:1.5px solid var(--skog);background:#fff;color:var(--skog);border-radius:18px;padding:7px 11px;font-size:13px;font-weight:500">${l}</button>`).join('')}
+  </div>
+  <div style="padding:10px 20px 26px;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;gap:8px;align-items:center">
+      <label for="q" class="sr">Spør Eli</label>
+      <input id="q" placeholder="Spør Eli om leiligheten …" autocomplete="off" style="flex:1;height:48px;border-radius:24px;border:1.5px solid var(--linje);background:#fff;padding:0 16px;font-family:inherit;font-size:15px">
+      <button class="rund" data-a="send" aria-label="Send" style="width:48px;height:48px;background:var(--skog)">${ICON.pil('#fff')}</button>
+    </div>
+    <button class="knapp skog" style="height:48px;font-size:16px" data-a="sveip">Fortsett å sveipe</button>
+  </div>
+</div>`;
+}
+
+function fav(){
+  const rader = S.liked.map((id, i) => {
+    const b = byId(id), topp = i < 3, pop = b.pop >= 8;
+    return `${i===3?'<div class="muted" style="font-size:13px;font-weight:700;margin:6px 0 2px">Du likte også (sendes ikke inn)</div>':''}
+    <div style="background:#fff;border-radius:18px;padding:10px;display:flex;align-items:center;gap:10px;${i===0?'border:2px solid var(--skog);box-shadow:0 8px 20px rgba(31,77,58,.14)':'border:2px solid transparent;box-shadow:0 2px 8px rgba(0,0,0,.05)'};${topp?'':'opacity:.7'}">
+      <div class="rund" style="width:34px;height:34px;flex-shrink:0;font-family:Fraunces,serif;font-weight:700;${i===0?'background:var(--skog);color:#fff':'background:var(--mint);color:var(--skog)'}">${topp?i+1:'–'}</div>
+      <div style="width:52px;height:52px;border-radius:12px;background:${b.wall};position:relative;overflow:hidden;flex-shrink:0"><div style="position:absolute;left:0;right:0;bottom:0;height:16px;background:${VIEWS[b.view].color}"></div></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:16px">Leilighet ${id} ${S.stars[id]?'<span style="color:#C46A10" aria-label="favoritt">★</span>':''}</div>
+        <div class="muted" style="font-size:12px">${b.etg}. etg · ${kr(b.pris)}</div>
+        <div style="display:inline-block;margin-top:3px;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;${pop?'background:var(--sol-lys);color:#8A4B08':'background:var(--mint);color:var(--skog)'}">${pop?`Populær · ${b.pop} har den øverst`:'Gode sjanser'}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <button data-a="opp" data-v="${i}" ${i===0?'disabled':''} aria-label="Flytt ${id} opp" style="width:36px;height:30px;border-radius:10px;border:1.5px solid var(--linje);background:#fff;display:flex;align-items:center;justify-content:center">${ICON.opp}</button>
+        <button data-a="ned" data-v="${i}" ${i===S.liked.length-1?'disabled':''} aria-label="Flytt ${id} ned" style="width:36px;height:30px;border-radius:10px;border:1.5px solid var(--linje);background:#fff;display:flex;align-items:center;justify-content:center">${ICON.ned}</button>
+      </div>
+    </div>`;
+  }).join('');
+  return `
+<div class="skjerm">
+  <button class="lenke" data-a="sveip" style="align-self:flex-start;padding:0;display:flex;align-items:center;gap:4px;height:40px">${ICON.tilbake}Tilbake til sveiping</button>
+  <div><h1 style="font-size:30px">Dine favoritter</h1>
+  <p class="muted" style="margin:4px 0 0;font-size:14px">De tre øverste sendes inn. Bruk pilene for å endre rekkefølgen.</p></div>
+  <div style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px">${rader}</div>
+  <div style="background:var(--mint);border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.4">Fordelingen går etter ansiennitet. Med tre valg øker sjansen for at du får ett av dem.</div>
+  <button class="knapp skog" data-a="sendinn">Send inn mine valg</button>
+</div>`;
+}
+
+function ferdig(){
+  const steg = [
+    ['Valg sendt', `I dag · ${S.liked.slice(0,3).join(', ')}`, 'background:var(--skog)'],
+    ['Tildeling', 'Du får svar innen [DATO]', 'border:3px solid var(--sol);background:var(--sol-lys)'],
+    ['Bygging', '2–3 år · bilder fra byggeplassen underveis', 'border:3px solid var(--linje)'],
+    ['Nøkkelen er din', 'Velkommen hjem', 'border:3px solid var(--linje)']
+  ];
+  return `
+<div class="skjerm" style="padding:60px 24px 28px;gap:18px">
+  <div class="rund" style="width:64px;height:64px;background:var(--sol)">${ICON.nokkel}</div>
+  <div><h1 style="font-size:32px;line-height:1.1">Valgene dine er sendt!</h1>
+  <p class="muted" style="margin:8px 0 0;font-size:16px;line-height:1.45">Her er veien videre, helt fram til du står med nøkkelen i hånda.</p></div>
+  <div style="background:#fff;border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:16px">
+    ${steg.map(([t,u,s])=>`<div style="display:flex;gap:14px;align-items:flex-start"><div style="width:26px;height:26px;border-radius:50%;flex-shrink:0;${s}"></div><div><b>${t}</b><div class="muted" style="font-size:14px">${u}</div></div></div>`).join('')}
+  </div>
+  <div style="flex:1"></div>
+  <button class="knapp omriss" data-a="fav">Endre valgene mine</button>
+  <button class="lenke muted" style="color:var(--graa);font-weight:400;font-size:14px" data-a="reset">Start prototypen på nytt</button>
+</div>`;
+}
+
+/* ---------- Tegning og hendelser ---------- */
+const app = document.getElementById('app');
+const SKJERMER = { velkommen, pref, sveip, match, fav, done:ferdig };
+function render(){
+  app.innerHTML = SKJERMER[S.screen]();
+  if (S.screen === 'sveip') koblDra();
+  if (S.screen === 'match'){ const c = document.getElementById('chat'); c.scrollTop = c.scrollHeight; }
+}
+
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const v = b.dataset.v;
+  switch (b.dataset.a){
+    case 'pref': set({ screen:'pref' }); break;
+    case 'sov': set({ sov:+v }); break;
+    case 'gar': set({ garasje: v === '1' }); break;
+    case 'naer': set({ naer:{ ...S.naer, [v]: !S.naer[v] } }); break;
+    case 'start': startSveip(); break;
+    case 'lik': lik(false); break;
+    case 'stjerne': lik(true); break;
+    case 'nei': nei(); break;
+    case 'fav': if (S.liked.length) set({ screen:'fav' }); break;
+    case 'omstart': set({ idx:0 }); break;
+    case 'spm': svar(v); break;
+    case 'send': sendEgen(); break;
+    case 'sveip': set({ screen:'sveip' }); break;
+    case 'opp': flytt(+v, -1); break;
+    case 'ned': flytt(+v, 1); break;
+    case 'sendinn': set({ screen:'done' }); break;
+    case 'reset': S = fresh(); render(); break;
+  }
+});
+app.addEventListener('input', e => {
+  if (e.target.id === 'pris'){ S.maxPris = +e.target.value; document.getElementById('prisTxt').textContent = kr(S.maxPris); }
+});
+app.addEventListener('keydown', e => { if (e.target.id === 'q' && e.key === 'Enter') sendEgen(); });
+
+function koblDra(){
+  const kort = document.getElementById('kort'); if (!kort) return;
+  const lik_ = document.getElementById('likStempel'), nei_ = document.getElementById('neiStempel');
+  let start = null, dx = 0;
+  const vis = () => {
+    kort.style.transform = `translateX(${dx}px) rotate(${dx/18}deg)`;
+    lik_.style.opacity = Math.max(0, Math.min(1, dx/100));
+    nei_.style.opacity = Math.max(0, Math.min(1, -dx/100));
+  };
+  kort.addEventListener('pointerdown', e => { start = e.clientX; dx = 0; kort.style.transition = 'none'; kort.setPointerCapture(e.pointerId); });
+  kort.addEventListener('pointermove', e => { if (start === null) return; dx = e.clientX - start; vis(); });
+  const slipp = () => {
+    if (start === null) return; start = null;
+    kort.style.transition = 'transform .25s ease';
+    if (dx > 110){ dx = 500; vis(); setTimeout(() => lik(false), 200); }
+    else if (dx < -110){ dx = -500; vis(); setTimeout(nei, 200); }
+    else { dx = 0; vis(); }
+  };
+  kort.addEventListener('pointerup', slipp);
+  kort.addEventListener('pointercancel', slipp);
+}
+
+render();
+</script>
+</body>
+</html>
