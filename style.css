@@ -1,0 +1,103 @@
+/* ---------- Farger (brukes som var(--navn) i hele appen) ---------- */
+:root {
+  --skog:#1F4D3A;
+  --skog2:#2E6A51; 
+  --sol:#FFB86B;
+  --lys:#FFF1DF;
+  --havre:#FBF6EE;  
+  --blekk:#1E2A24;  
+  --graa:#5B6B62;
+  --linje:#E3DACB;
+  --mint:#E8F1EC;
+}
+
+/* ---------- Grunnoppsett ---------- */
+* { box-sizing: border-box; }  /* padding og kant regnes inn i bredden */
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #E9E4DA; font: 15px 'DM Sans', sans-serif; color: var(--blekk); }  /* sentrerer «telefonen» på siden */
+h1, h2, .stor { font-family: Fraunces, serif; font-weight: 700; margin: 0; }  /* overskrifter med serif-font */
+p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; }  /* nullstiller nettleserens knappestil */
+button:disabled { opacity: .4; cursor: default; }  /* knapper som ikke kan trykkes, blir blekere */
+
+/* ---------- Telefonrammen ---------- */
+#app { width: 390px; height: 844px; background: var(--havre); overflow: hidden; border-radius: 36px; box-shadow: 0 20px 60px #0003; }  /* på PC: ser ut som en mobil */
+@media (max-width: 430px) { body { display: block; } #app { width: 100vw; height: 100vh; border-radius: 0; } }  /* på mobil: fyller hele skjermen */
+
+/* ---------- Layout-hjelpere ---------- */
+.skjerm { height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 50px 20px 26px; }  /* én skjerm i appen, innhold stablet loddrett */
+.gron { background: var(--skog); color: #fff; }  /* grønn bakgrunn med hvit tekst */
+.rad { display: flex; justify-content: space-between; align-items: center; gap: 8px; }  /* ting ved siden av hverandre, spredt ut */
+.wrap { display: flex; flex-wrap: wrap; gap: 6px; }  /* ting som brytes til ny linje ved behov */
+.grid { display: grid; grid-template-columns: repeat(var(--n, 2), 1fr); gap: 8px; }  /* rutenett, 2 kolonner som standard (--n endrer antallet) */
+.fyll { flex: 1; }  /* tar all ledig plass, dytter resten nedover */
+.liten { font-size: 13px; }  /* liten tekst */
+.graa { color: var(--graa); }  /* dempet tekst */
+
+/* ---------- Bokser og knapper ---------- */
+.boks { background: #fff; border-radius: 20px; padding: 12px 16px; }  /* hvit boks med runde hjørner */
+.boks.gron { background: var(--skog); }  /* grønn variant */
+.knapp { height: 56px; border-radius: 28px; font-size: 18px; font-weight: 700; background: var(--sol); }  /* stor hovedknapp, oransje */
+.knapp.mork { background: var(--skog); color: #fff; }  /* mørk grønn hovedknapp */
+.lenke { height: 44px; color: var(--skog); font-weight: 700; }  /* knapp som ser ut som en lenke */
+.rund { border-radius: 50%; display: grid; place-items: center; }  /* rund knapp med innholdet midt i */
+
+/* ---------- Valg på «Hva er viktig for deg?» ---------- */
+.valg { height: 44px; border-radius: 14px; border: 1.5px solid var(--linje); background: #fff; }  /* valgknapp, f.eks. antall soverom */
+.chip { border-radius: 16px; padding: 6px 11px; font-size: 13px; border: 1.5px solid #6FA287; text-align: left; }  /* liten valgknapp, f.eks. område */
+.valg.pa, .chip.pa { background: var(--skog); color: #fff; border-color: var(--skog); font-weight: 700; }  /* valgt tilstand */
+.gron .chip.pa { background: var(--sol); border-color: var(--sol); color: var(--blekk); }  /* valgt tilstand på grønn bakgrunn */
+
+/* ---------- Tagger (små merkelapper) ---------- */
+.tag { border-radius: 20px; padding: 5px 11px; font-size: 13px; background: var(--mint); color: var(--skog); }  /* grønn merkelapp */
+.tag.sol { background: var(--lys); color: #8A4B08; }  /* oransje merkelapp, f.eks. sol og «Populær» */
+
+/* ---------- Sveipekortet ---------- */
+.stabel { position: relative; flex: 1; }  /* område som holder kortbunken */
+.kort { position: absolute; inset: 0; display: flex; flex-direction: column; background: #fff; border-radius: 28px; overflow: hidden; box-shadow: 0 12px 30px #1F4D3A24; touch-action: none; user-select: none; transition: transform .25s; }  /* selve kortet, kan dras til siden */
+.bak { position: absolute; inset: 14px 10px 0; background: #EFE6D6; border-radius: 28px; transform: rotate(3deg); }  /* skjevt kort bak, ser ut som en bunke */
+.bilde { position: relative; height: 290px; flex-shrink: 0; }  /* bildeområdet øverst på kortet */
+.bilde > * { position: absolute; }  /* alt oppå bildet plasseres fritt */
+.etikett { top: 12px; left: 12px; background: #fffe; border-radius: 20px; padding: 6px 12px; font-size: 13px; }  /* bildetekst øverst til venstre */
+.bpil { top: 127px; width: 36px; height: 36px; background: #fffe; }  /* pilene for å bla i bildene */
+.stempel { top: 60px; font: 700 42px Fraunces, serif; border: 4px solid; border-radius: 12px; padding: 0 10px; opacity: 0; }  /* «LIKER»/«NEI» som dukker opp når man drar */
+.prikker { bottom: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 5px; }  /* prikkene som viser hvilket bilde man ser */
+.prikker i { width: 6px; height: 6px; border-radius: 3px; background: #fff9; }  /* én prikk */
+.prikker i.pa { width: 18px; background: #fff; }  /* prikken for bildet som vises nå */
+.info { padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; }  /* tekstdelen under bildet */
+.pris { background: var(--skog); color: #fff; border-radius: 16px; padding: 10px 14px; }  /* grønn prisboks */
+.pris b { display: block; font-size: 18px; }  /* beløpene i prisboksen */
+
+/* ---------- Chat med Eli ---------- */
+.chat { flex: 1; overflow-y: auto; padding: 14px 20px 0; display: flex; flex-direction: column; gap: 10px; }  /* chatområdet, kan scrolles */
+.eli, .meg { max-width: 82%; padding: 10px 14px; line-height: 1.4; border-radius: 18px; }  /* felles for alle snakkebobler */
+.eli { align-self: flex-start; background: #fff; border-bottom-left-radius: 4px; }  /* Elis bobler, til venstre */
+.meg { align-self: flex-end; background: var(--skog); color: #fff; border-bottom-right-radius: 4px; }  /* brukerens bobler, til høyre */
+.spm { border: 1.5px solid var(--skog); color: var(--skog); background: #fff; border-radius: 18px; padding: 7px 11px; font-size: 13px; }  /* små knapper med ferdige spørsmål */
+
+/* ---------- Favoritter ---------- */
+.fav { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 18px; padding: 10px; border: 2px solid transparent; }  /* én rad i favorittlista */
+.fav.forst { border-color: var(--skog); }  /* førstevalget får grønn kant */
+.fav.ut { opacity: .6; }  /* nummer 4 og nedover sendes ikke inn */
+.nr { width: 34px; height: 34px; background: var(--mint); font-family: Fraunces, serif; font-weight: 700; flex-shrink: 0; }  /* rundt nummer (1, 2, 3) */
+.forst .nr { background: var(--skog); color: #fff; }  /* nummeret til førstevalget */
+.flytt { width: 36px; height: 30px; border-radius: 10px; border: 1.5px solid var(--linje); background: #fff; }  /* pilknappene for å endre rekkefølgen */
+
+/* ---------- «Valgene dine er sendt» ---------- */
+.steg { display: flex; gap: 14px; }  /* ett steg i tidslinja */
+.steg i { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--linje); flex-shrink: 0; }  /* sirkelen foran hvert steg */
+
+/* ---------- Fanelinje nederst ---------- */
+.skjerm.med-faner { padding-bottom: 0; }  /* fanelinja ligger helt nederst */
+.faner { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 -20px; padding: 6px 12px 18px; background: #fff; border-top: 1px solid var(--linje); }  /* hvit linje med tre faner, går kant i kant */
+.fane { display: flex; flex-direction: column; align-items: center; gap: 3px; padding-top: 4px; font-size: 12px; color: var(--graa); }  /* én fane: ikon over tekst */
+.fane.pa { color: var(--skog); font-weight: 700; }  /* fanen man står på */
+.lenke.tilbake { align-self: flex-start; height: 30px; }  /* «← Tilbake»-lenke, venstrestilt */
+
+/* ---------- Rutenett med alle boligene ---------- */
+.rutenett { overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 10px; align-content: start; margin: 0 -20px; padding: 2px 20px 12px; }  /* to kolonner, kan scrolles */
+.rute { display: flex; flex-direction: column; background: #fff; border-radius: 18px; overflow: hidden; text-align: left; box-shadow: 0 4px 14px #1F4D3A14; }  /* én bolig-flis */
+.rute-bilde { position: relative; height: 110px; flex-shrink: 0; }  /* bildet øverst i flisen */
+.rute-hjerte { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; background: #fffe; color: var(--skog); display: grid; place-items: center; font-size: 14px; }  /* ♥/★ på boliger man har likt */
+.rute-info { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; font-size: 13px; }  /* tekstdelen i flisen */
+.rute-pris { margin-top: 2px; font-size: 15px; color: var(--skog); }  /* prisen */
+.rute-tag { align-self: flex-start; margin-top: 4px; font-size: 11px; padding: 2px 8px; }  /* liten «Over budsjett»-merkelapp */

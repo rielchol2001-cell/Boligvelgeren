@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sveip deg hjem – prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ---------- Data (oppdiktet for testing – byggene finnes ikke ennå) ----------
+
+const PROSJEKTER = {
+  E: { navn: 'Elvebredden', omrade: 'Grünerløkka', tema: 'elv',   farge: '#E9D3BC', min: 10, ferdig: 'høsten 2028',   naer: ['Kafeer', 'Kollektiv', 'Park og natur'] },
+  F: { navn: 'Fjordkanten', omrade: 'Sørenga',     tema: 'fjord', farge: '#F2F0EA', min: 12, ferdig: 'våren 2029',    naer: ['Kafeer', 'Kollektiv', 'Butikk'] },
+  P: { navn: 'Parkhagen',   omrade: 'Tåsen',       tema: 'park',  farge: '#D9E4D6', min: 15, ferdig: 'høsten 2028',   naer: ['Park og natur', 'Barnehage', 'Butikk'] },
+  S: { navn: 'Skogly',      omrade: 'Furuset',     tema: 'skog',  farge: '#C9B49A', min: 25, ferdig: 'vinteren 2029', naer: ['Park og natur', 'Barnehage', 'Kollektiv'] },
+};
+
+// id  etasje  kolonne  m²  soverom  garasje  sol fra-til  utsikt  pris  markedspris (tusen kr)  antall som har den øverst
+const LEILIGHETER = `
+  E1 2 0 45 1 0 15-21 elv   4600 5150  9
+  E2 3 1 58 2 0 13-20 by    5400 6050  6
+  E3 4 2 62 2 1  9-14 by    5900 6600  5
+  E4 5 0 74 3 1 15-22 elv   7100 7950 14
+  F1 1 1 42 1 0  6-11 by    4900 5500  3
+  F2 2 0 55 2 1 15-22 fjord 6300 7100 11
+  F3 4 2 60 2 1  8-20 fjord 6900 7750  8
+  F4 5 1 85 3 1 15-22 fjord 7950 8900 16
+  P1 1 2 50 1 0  9-14 park  4200 4650  2
+  P2 2 1 64 2 1 12-19 park  5100 5700  5
+  P3 3 0 70 3 1 15-21 park  5800 6450  7
+  P4 4 2 58 2 0  6-12 by    4900 5450  3
+  S1 1 0 48 1 0 16-21 skog  3600 4000  1
+  S2 2 2 60 2 1  6-12 skog  4100 4550  3
+  S3 3 1 72 3 1  8-20 by    4600 5100  4
+  S4 4 0 88 3 1 15-22 skog  5300 5900  6`
+  .trim().split('\n').map(linje => {
+    const [id, etg, kol, m2, sov, garasje, sol, utsikt, pris, marked, pop] = linje.trim().split(/\s+/);
+    const [fra, til] = sol.split('-').map(Number);
+    return { id, p: PROSJEKTER[id[0]], etg: +etg, kol: +kol, m2: +m2, sov: +sov, garasje: garasje === '1',
+             fra, til, utsikt, pris: pris * 1000, spart: (marked - pris) * 1000, pop: +pop };
+  });
+
+const UTSIKT = { elv: 'Elva', by: 'Byen', fjord: 'Fjorden', park: 'Parken', skog: 'Skogen' };
+const NAER = ['Park og natur', 'Kollektiv', 'Butikk', 'Barnehage', 'Kafeer'];
+
+// ---------- Hjelpere ----------
+
+const kr = n => n.toLocaleString('nb-NO').replace(/\s/g, ' ') + ' kr';
+const finn = id => LEILIGHETER.find(l => l.id === id);
+const liste = (xs, f) => xs.map(f).join('');
+const solTekst = l => l.fra >= 14 ? 'Kveldssol' : l.fra >= 12 ? 'Ettermiddagssol' : l.til >= 19 ? 'Sol hele dagen' : l.fra <= 7 ? 'Morgensol' : 'Formiddagssol';
+const ikon = (d, str = 20) => `<svg width="${str}" height="${str}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="${d}"/></svg>`;
+const HJERTE = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.4 5 7 5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.6 0 5.8 3.6 4.5 6.8C19.5 16.4 12 21 12 21z"/></svg>';
+
+// ---------- Bilder (tegnet i SVG, siden byggene ikke finnes ennå) ----------
+
+// Ett landskap per utsiktstype. h = horisonten; brukes både i vinduer, bak bygget og fra balkongen.
+function landskap(type, h = 150) {
+  const trar = (xs, y, r) => liste(xs, (x, i) => `<circle cx="${x}" cy="${y + i % 2 * 12}" r="${r + i % 3 * 5}" fill="${i % 2 ? '#5E9E74' : '#7FB58F'}"/>`);
+  return {
+    elv:   `<rect y="${h}" width="350" height="200" fill="#9CC79F"/><path d="M0 ${h + 40}Q120 ${h + 20} 200 ${h + 50}T350 ${h + 45}V${h + 80}Q220 ${h + 90} 120 ${h + 70}T0 ${h + 85}Z" fill="#6FA9C8"/>${trar([40, 300], h + 10, 22)}`,
+    fjord: `<path d="M0 ${h - 10}L70 ${h - 45}L130 ${h - 20}L200 ${h - 55}L270 ${h - 25}L350 ${h - 50}V${h}H0Z" fill="#9FB6C3"/><rect y="${h}" width="350" height="200" fill="#5E9AB8"/>`,
+    park:  `<rect y="${h}" width="350" height="200" fill="#8FC2A4"/>${trar([20, 80, 140, 200, 260, 320], h + 10, 26)}`,
+    by:    `<rect y="${h}" width="350" height="200" fill="#C9CFD4"/>${liste([0, 40, 72, 110, 150, 190, 228, 262, 300, 330], (x, i) => `<rect x="${x}" y="${h - 30 - i * 37 % 55}" width="${30 + i % 3 * 6}" height="200" fill="${i % 2 ? '#9AA5B1' : '#B4BCC5'}"/>`)}`,
+    skog:  `<path d="M0 ${h - 10}Q100 ${h - 50} 200 ${h - 20}T350 ${h - 30}V270H0Z" fill="#6C9478"/>${liste([10, 40, 70, 100, 130, 220, 250, 280, 310, 340], (x, i) => `<path d="M${x} ${h + i % 3 * 10}l14 46h-28z" fill="#2F5A40"/>`)}`,
+  }[type];
+}
+
+const himmel = l => l.fra >= 14 ? '#F6D2B4' : '#CFE6F2';
+const sola = (l, x, y) => `<circle cx="${x}" cy="${y}" r="22" fill="${l.fra >= 14 ? '#FF9E5E' : '#FFD27F'}"/>`;
+// Et vindu med utsikten inni (nøstet svg, så landskapet skaleres ned)
+const vindu = (l, x, y, b, h) => `<svg x="${x}" y="${y}" width="${b}" height="${h}" viewBox="0 0 350 270" preserveAspectRatio="xMidYMid slice"><rect width="350" height="270" fill="${himmel(l)}"/>${sola(l, l.fra >= 14 ? 80 : 270, 60)}${landskap(l.utsikt)}</svg><rect x="${x}" y="${y}" width="${b}" height="${h}" fill="none" stroke="#fff" stroke-width="8"/>`;
+const vegg = l => ['#F7E3C8', '#F3E6D3', '#EEE7DA', '#F6DCC0'][l.etg % 4];
+const tekstil = l => ['#1F4D3A', '#3D5A80', '#9A4A2E', '#CFE6F2'][(l.etg + l.kol) % 4];
+
+const BILDER = [
+  ['Bygget', l => {
+    let vinduer = '';
+    for (let e = 1; e <= 5; e++) for (let k = 0; k < 3; k++) {
+      const her = e === l.etg && k === l.kol;
+      vinduer += `<rect x="${112 + k * 45}" y="${216 - e * 30}" width="30" height="18" fill="${her ? '#FFB86B' : '#B7D3E3'}" ${her ? 'stroke="#1E2A24" stroke-width="3"' : ''}/>`;
+    }
+    return `<rect width="350" height="270" fill="#DCEEF6"/>${landskap(l.p.tema, 200)}<rect x="98" y="58" width="154" height="168" fill="${l.p.farge}"/><rect x="92" y="50" width="166" height="10" fill="#5E6B73"/>${vinduer}`;
+  }],
+  ['Stue', l => `<rect width="350" height="270" fill="${vegg(l)}"/>${vindu(l, 170, 26, 150, 160)}<rect y="214" width="350" height="56" fill="#E9CFA9"/>
+    <rect x="22" y="156" width="134" height="48" rx="16" fill="${tekstil(l)}"/><rect x="32" y="136" width="114" height="32" rx="12" fill="${tekstil(l)}" opacity=".85"/><rect x="48" y="50" width="44" height="70" fill="#fffb"/>`],
+  ['Soverom', l => `<rect width="350" height="270" fill="${vegg(l)}"/>${vindu(l, 26, 40, 96, 120)}<rect y="222" width="350" height="48" fill="#D9C2A0"/>
+    <rect x="160" y="110" width="160" height="60" rx="8" fill="#B88A5A"/><rect x="152" y="160" width="176" height="60" rx="10" fill="${tekstil(l)}"/><rect x="170" y="146" width="58" height="22" rx="8" fill="#F7F3EC"/><rect x="246" y="146" width="58" height="22" rx="8" fill="#F7F3EC"/>`],
+  ['Utsikt fra balkongen', l => `<rect width="350" height="270" fill="${himmel(l)}"/>${sola(l, l.fra >= 14 ? 80 : 270, 60)}${landskap(l.utsikt, 150 - l.etg * 6)}
+    <rect y="192" width="350" height="7" fill="#3D4A43"/>${liste([10, 95, 180, 265, 345], x => `<rect x="${x - 3}" y="192" width="6" height="78" fill="#3D4A43"/>`)}`],
+];
+const bilde = (l, i) => `<svg width="100%" height="100%" viewBox="0 0 350 270" preserveAspectRatio="xMidYMid slice">${BILDER[i][1](l)}</svg>`;
+
+// ---------- Tilstand ----------
+
+const start = () => ({ skjerm: 'velkommen', maks: 6000000, sov: 2, garasje: true, omr: [], naer: ['Park og natur', 'Kollektiv'],
+                       bunke: [], nr: 0, foto: 0, likt: [], stjerner: [], match: null, chat: [], vis: null, tilbake: 'sveip' });
+let S = start();
+const oppdater = endring => { Object.assign(S, endring); tegn(); };
+const veksle = (xs, x) => xs.includes(x) ? xs.filter(y => y !== x) : [...xs, x];
+
+// Poeng for hvor godt en leilighet passer valgene. Høyest poeng vises først.
+const sovOk = l => S.sov === 3 ? l.sov >= 3 : l.sov === S.sov;
+const omrOk = l => !S.omr.length || S.omr.includes(l.p.omrade);
+const poeng = l => (l.pris <= S.maks ? 3 : -3) + (sovOk(l) ? 2 : 0) + (S.garasje ? (l.garasje ? 1 : -1) : 0)
+                 + (S.omr.length ? (omrOk(l) ? 3 : -1) : 0) + S.naer.filter(n => l.p.naer.includes(n)).length * .5;
+const passer = l => l.pris > S.maks ? 'Over budsjettet ditt'
+                  : sovOk(l) && omrOk(l) && (!S.garasje || l.garasje) ? 'Passer alle ønskene dine' : 'Passer delvis med ønskene dine';
+
+function lik(stjerne) {
+  const fraSveip = S.skjerm === 'sveip';
+  const l = finn(fraSveip ? S.bunke[S.nr] : S.vis), likt = S.likt.filter(id => id !== l.id);
+  stjerne ? likt.unshift(l.id) : likt.push(l.id);
+  oppdater({ likt, stjerner: stjerne ? [...S.stjerner, l.id] : S.stjerner, nr: fraSveip ? S.nr + 1 : S.nr, foto: 0, skjerm: 'match', match: l.id,
+             tilbake: fraSveip ? 'sveip' : 'rutenett',
+             chat: [{ eli: `Hei! Jeg er Eli, og jeg kjenner ${l.id} i ${l.p.navn} godt. Hva lurer du på?` }] });
+}
+
+// Elis ferdige svar, bygget fra dataene til leiligheten
+const SPORSMAL = {
+  'Når får jeg sol?':   l => `${solTekst(l)}: i juni har du sol fra ca. kl. ${l.fra} til ${l.til}.`,
+  'Hva sparer jeg?':    l => `Du betaler innkjøpsprisen, ${kr(l.pris)}, uten megler og påslag. Det er ${kr(l.spart)} under anslått markedspris.`,
+  'Området':            l => `${l.p.navn} ligger på ${l.p.omrade}, ca. ${l.p.min} min fra sentrum. I nærheten: ${l.p.naer.join(', ').toLowerCase()}.`,
+  'Når er den ferdig?': l => `Byggingen starter når nok kjøpere har sagt ja. Planen er at ${l.p.navn} står ferdig ${l.p.ferdig}.`,
+};
+function sporEli(sporsmal) {
+  const l = finn(S.match), svar = SPORSMAL[sporsmal]?.(l) ?? 'I prototypen svarer jeg bare på knappene under, men i den ferdige appen svarer jeg ut fra prosjektdataene.';
+  oppdater({ chat: [...S.chat, { meg: sporsmal }, { eli: svar }] });
+}
+
+// ---------- Skjermer ----------
+
+const knapp = (handling, tekst, klasse = 'knapp', verdi = '') => `<button class="${klasse}" data-h="${handling}" data-v="${verdi}">${tekst}</button>`;
+const valg = (handling, verdi, tekst, pa, klasse = 'valg') => knapp(handling, tekst, `${klasse} ${pa ? 'pa' : ''}`, verdi);
+
+// Fanelinja nederst: sveip, rutenett og favoritter
+const FANER = [
+  ['sveip',      'Sveip',      'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'],
+  ['rutenett',   'Rutenett',   'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
+  ['favoritter', 'Favoritter', 'M12 20s-7-4.3-8.8-8.6C2 8.4 4 5 7.4 5c1.9 0 3.2 1 4.6 2.8C13.4 6 14.7 5 16.6 5 20 5 22 8.4 20.8 11.4 19 15.7 12 20 12 20z'],
+];
+const faner = aktiv => `<nav class="faner">${liste(FANER, ([skjerm, tekst, d]) =>
+  `<button class="fane ${skjerm === aktiv ? 'pa' : ''}" data-h="gå" data-v="${skjerm}">${ikon(d, 22)}<span>${tekst}${skjerm === 'favoritter' && S.likt.length ? ` (${S.likt.length})` : ''}</span></button>`)}</nav>`;
+
+// Innholdet i et leilighetskort (brukes både i sveip og når man åpner en bolig fra rutenettet)
+const kortInnhold = (l, stempler = false) => `
+          <div class="bilde">${bilde(l, S.foto)}
+            <span class="etikett">${S.foto ? BILDER[S.foto][0] : `${l.p.navn}, ${l.p.omrade}`}</span>
+            <button class="rund bpil" style="left:10px" data-h="foto" data-v="-1" ${S.foto ? '' : 'disabled'} aria-label="Forrige bilde">${ikon('M15 6l-6 6 6 6', 18)}</button>
+            <button class="rund bpil" style="right:10px" data-h="foto" data-v="1" ${S.foto < 3 ? '' : 'disabled'} aria-label="Neste bilde">${ikon('M9 6l6 6-6 6', 18)}</button>
+            <div class="prikker">${liste(BILDER, (_, i) => `<i class="${i === S.foto ? 'pa' : ''}"></i>`)}</div>
+            ${stempler ? `<div class="stempel" id="ja" style="left:18px;color:var(--skog);rotate:-12deg">LIKER</div>
+            <div class="stempel" id="nei" style="right:18px;color:#B4471F;rotate:12deg">NEI</div>` : ''}
+          </div>
+          <div class="info">
+            <div class="rad"><h2 style="font-size:26px">Leilighet ${l.id}</h2><span class="graa">${l.etg}. etg · ${l.m2} m²</span></div>
+            <div class="wrap"><span class="tag"><b>${l.p.omrade}</b> · ${l.p.min} min til sentrum</span><span class="tag sol">${solTekst(l)}</span>
+              <span class="tag">Utsikt: ${UTSIKT[l.utsikt]}</span><span class="tag">${l.sov} soverom</span>${l.garasje ? '<span class="tag">Garasjeplass</span>' : ''}</div>
+            <b class="liten">${passer(l)}</b>
+            <div class="rad pris"><span class="liten">Din pris<b>${kr(l.pris)}</b></span><span class="liten" style="text-align:right">Du sparer<b style="color:#FFCF96">${kr(l.spart)}</b></span></div>
+          </div>`;
+
+const likKnapper = `
+      <div class="rad" style="justify-content:center;gap:22px">
+        <button class="rund" data-h="nei" aria-label="Nei takk" style="width:60px;height:60px;background:#fff">${ikon('M6 6l12 12M18 6L6 18', 24)}</button>
+        <button class="rund" data-h="stjerne" aria-label="Favoritt" style="width:50px;height:50px;background:var(--sol);font-size:22px">★</button>
+        <button class="rund" data-h="lik" aria-label="Liker" style="width:70px;height:70px;background:var(--skog);color:#fff">${HJERTE}</button>
+      </div>`;
+
+const SKJERMER = {
+  velkommen: () => `
+    <div class="skjerm gron" style="gap:18px;padding:60px 28px 30px">
+      <p style="color:var(--sol);font-weight:700">Eier</p>
+      <h1 style="font-size:38px;line-height:1.05">Hei Maria!<br>${LEILIGHETER.length} nye leiligheter venter på deg.</h1>
+      <p style="font-size:17px;line-height:1.45;opacity:.85">Fire nabolag, hjem som ennå ikke er bygget. Sveip og kjenn etter – uten visning og uten megler.</p>
+      <div class="grid">${liste(Object.values(PROSJEKTER), p => `<div style="background:var(--skog2);border-radius:14px;padding:10px 12px"><b>${p.navn}</b><br><span class="liten">${p.omrade}</span></div>`)}</div>
+      <div class="fyll"></div>
+      ${knapp('gå', 'Kom i gang', 'knapp', 'valg')}
+      <p class="liten" style="text-align:center;opacity:.8">Prototype: alle prosjekter, priser og bilder er oppdiktet</p>
+    </div>`,
+
+  valg: () => `
+    <div class="skjerm" style="gap:10px;padding-top:44px">
+      <h1 style="font-size:27px">Hva er viktig for deg?</h1>
+      <div class="boks">
+        <label class="rad" for="pris"><b>Pris</b><span>maks <b id="prisTekst">${kr(S.maks)}</b></span></label>
+        <input id="pris" type="range" min="3500000" max="8000000" step="250000" value="${S.maks}" style="width:100%;accent-color:var(--skog)">
+      </div>
+      <div class="boks"><b>Antall soverom</b><div class="grid" style="--n:3;margin-top:6px">${liste([1, 2, 3], n => valg('sov', n, n === 3 ? '3+' : n, S.sov === n))}</div>
+        <b style="display:block;margin-top:10px">Garasje</b><div class="grid" style="margin-top:6px">${valg('garasje', 1, 'Ja, takk', S.garasje)}${valg('garasje', 0, 'Ikke viktig', !S.garasje)}</div></div>
+      <div class="boks gron" style="display:grid;gap:8px"><b>Hvor vil du bo?</b>
+        <div class="grid" style="gap:6px">${liste(Object.values(PROSJEKTER), p => valg('omr', p.omrade, `<b>${p.omrade}</b><br>${p.min} min til sentrum`, S.omr.includes(p.omrade), 'chip'))}</div>
+        <span class="liten">Hva vil du ha i nærheten?</span><div class="wrap">${liste(NAER, n => valg('naer', n, n, S.naer.includes(n), 'chip'))}</div></div>
+      <div class="fyll"></div>
+      ${knapp('sveip', 'Vis leilighetene mine')}
+    </div>`,
+
+  sveip: () => {
+    const l = finn(S.bunke[S.nr]);
+    const topp = `<div class="rad"><div><p class="liten graa">${l ? `${l.p.navn} · ${l.p.omrade}` : 'Alle prosjekter'}</p>
+      <p class="stor" style="font-size:22px">${l ? `${S.nr + 1} av ${S.bunke.length}` : 'Ferdig'}</p></div>
+      ${knapp('gå', 'Endre ønsker', 'spm', 'valg')}</div>`;
+    if (!l) return `<div class="skjerm med-faner">${topp}<div class="fyll" style="display:grid;place-content:center;text-align:center;gap:14px">
+      <h2 style="font-size:28px">Du har sett alle!</h2><p class="graa">Du likte ${S.likt.length} leiligheter.</p>
+      ${knapp('gå', 'Ranger favorittene mine', 'knapp mork', 'favoritter')}${knapp('bla', 'Se gjennom på nytt', 'lenke')}</div>${faner('sveip')}</div>`;
+    return `<div class="skjerm med-faner">${topp}
+      <div class="stabel">${S.nr + 1 < S.bunke.length ? '<div class="bak"></div>' : ''}
+        <div class="kort" id="kort">${kortInnhold(l, true)}
+        </div>
+      </div>${likKnapper}
+      ${faner('sveip')}
+    </div>`;
+  },
+
+  rutenett: () => `
+    <div class="skjerm med-faner">
+      <div><p class="liten graa">Sortert etter hvor godt de passer ønskene dine</p>
+        <h1 style="font-size:26px">Alle leiligheter</h1></div>
+      <div class="fyll rutenett">${liste(S.bunke, id => {
+        const l = finn(id);
+        return `<button class="rute" data-h="apne" data-v="${id}">
+          <div class="rute-bilde">${bilde(l, 0)}${S.likt.includes(id) ? `<span class="rute-hjerte">${S.stjerner.includes(id) ? '★' : '♥'}</span>` : ''}</div>
+          <div class="rute-info"><b>${l.id} · ${l.p.navn}</b>
+            <span class="graa">${l.p.omrade} · ${l.sov} sov · ${l.m2} m²</span>
+            <b class="rute-pris">${kr(l.pris)}</b>
+            ${l.pris > S.maks ? '<span class="tag sol rute-tag">Over budsjett</span>' : ''}</div>
+        </button>`;
+      })}</div>
+      ${faner('rutenett')}
+    </div>`,
+
+  bolig: () => {
+    const l = finn(S.vis);
+    return `<div class="skjerm">
+      ${knapp('gå', '← Tilbake til rutenettet', 'lenke tilbake', 'rutenett')}
+      <div class="stabel"><div class="kort">${kortInnhold(l)}</div></div>
+      ${S.likt.includes(l.id) ? knapp('gå', '♥ Ligger i favorittene dine', 'knapp mork', 'favoritter') : likKnapper}
+    </div>`;
+  },
+
+  match: () => {
+    const l = finn(S.match);
+    return `<div class="skjerm" style="padding:0;gap:0">
+      <div style="background:var(--sol);padding:48px 24px 18px;border-radius:0 0 30px 30px;text-align:center">
+        <h1 style="font-size:28px">${S.stjerner.includes(l.id) ? 'Ny favoritt!' : 'Det ble en match!'}</h1>
+        <p>${l.id} · ${l.p.navn}, ${l.p.omrade} · du sparer <b>${kr(l.spart)}</b></p>
+      </div>
+      <div class="chat" id="chat">${liste(S.chat, m => m.eli ? `<div class="eli">${m.eli}</div>` : `<div class="meg">${m.meg.replace(/</g, '&lt;')}</div>`)}</div>
+      <div class="wrap" style="padding:10px 20px 0">${liste(Object.keys(SPORSMAL), s => knapp('spør', s, 'spm', s))}</div>
+      <div style="padding:10px 20px 24px;display:grid;gap:8px">
+        <input id="spørsmål" placeholder="Spør Eli om leiligheten …" aria-label="Spør Eli" style="height:48px;border-radius:24px;border:1.5px solid var(--linje);padding:0 16px;font:inherit">
+        ${knapp('gå', S.tilbake === 'rutenett' ? 'Tilbake til rutenettet' : 'Fortsett å sveipe', 'knapp mork', S.tilbake)}
+      </div>
+    </div>`;
+  },
+
+  favoritter: () => `
+    <div class="skjerm med-faner">
+      <h1 style="font-size:30px">Dine favoritter</h1>
+      <p class="graa">De tre øverste sendes inn. Bruk pilene for å endre rekkefølgen.</p>
+      <div class="fyll" style="overflow-y:auto;display:grid;gap:10px;align-content:start">${S.likt.length ? '' : '<p class="graa" style="text-align:center;padding:40px 10px">Du har ikke likt noen leiligheter ennå. Sveip eller bla i rutenettet for å finne dine favoritter.</p>'}${liste(S.likt, (id, i) => {
+        const l = finn(id);
+        return `<div class="fav ${i === 0 ? 'forst' : ''} ${i > 2 ? 'ut' : ''}">
+          <span class="rund nr">${i < 3 ? i + 1 : '–'}</span>
+          <div style="width:56px;height:56px;border-radius:12px;overflow:hidden;flex-shrink:0">${bilde(l, 0)}</div>
+          <div class="fyll"><b>${l.id} · ${l.p.navn} ${S.stjerner.includes(id) ? '★' : ''}</b>
+            <p class="liten graa">${l.p.omrade} · ${l.m2} m² · ${kr(l.pris)}</p>
+            <span class="tag ${l.pop >= 8 ? 'sol' : ''}" style="font-size:11px;padding:2px 8px">${l.pop >= 8 ? `Populær · ${l.pop} har den øverst` : 'Gode sjanser'}</span></div>
+          <div style="display:grid;gap:2px">${knapp('flytt', '↑', 'flytt', `${i},-1`)}${knapp('flytt', '↓', 'flytt', `${i},1`)}</div>
+        </div>`;
+      })}</div>
+      <p class="liten" style="background:var(--mint);border-radius:14px;padding:10px 12px">Fordelingen går etter ansiennitet. Med tre valg øker sjansen for at du får ett av dem.</p>
+      ${S.likt.length ? knapp('gå', 'Send inn mine valg', 'knapp mork', 'ferdig') : ''}
+      ${faner('favoritter')}
+    </div>`,
+
+  ferdig: () => `
+    <div class="skjerm" style="gap:18px;padding:60px 24px 28px">
+      <h1 style="font-size:32px">Valgene dine er sendt!</h1>
+      <p class="graa">Her er veien videre, helt fram til du står med nøkkelen i hånda.</p>
+      <div class="boks" style="display:grid;gap:16px;padding:20px">${liste([
+        ['Valg sendt', `I dag · ${S.likt.slice(0, 3).join(', ')}`, 'background:var(--skog);border-color:var(--skog)'],
+        ['Tildeling', 'Du får svar innen [DATO]', 'border-color:var(--sol);background:var(--lys)'],
+        ['Bygging', '2–3 år · bilder fra byggeplassen underveis', ''],
+        ['Nøkkelen er din', 'Velkommen hjem', ''],
+      ], ([tittel, tekst, stil]) => `<div class="steg"><i style="${stil}"></i><div><b>${tittel}</b><p class="liten graa">${tekst}</p></div></div>`)}</div>
+      <div class="fyll"></div>
+      ${knapp('gå', 'Endre valgene mine', 'knapp mork', 'favoritter')}
+      ${knapp('nullstill', 'Start prototypen på nytt', 'lenke')}
+    </div>`,
+};
+
+// ---------- Hendelser ----------
+
+const HANDLINGER = {
+  gå:        skjerm => oppdater({ skjerm, foto: 0 }),
+  sov:       v => oppdater({ sov: +v }),
+  garasje:   v => oppdater({ garasje: v === '1' }),
+  omr:       v => oppdater({ omr: veksle(S.omr, v) }),
+  naer:      v => oppdater({ naer: veksle(S.naer, v) }),
+  sveip:     () => oppdater({ skjerm: 'sveip', nr: 0, foto: 0, bunke: [...LEILIGHETER].sort((a, b) => poeng(b) - poeng(a)).map(l => l.id) }),
+  foto:      v => oppdater({ foto: S.foto + +v }),
+  lik:       () => lik(false),
+  stjerne:   () => lik(true),
+  nei:       () => S.skjerm === 'bolig' ? oppdater({ skjerm: 'rutenett' }) : oppdater({ nr: S.nr + 1, foto: 0 }),
+  apne:      id => oppdater({ skjerm: 'bolig', vis: id, foto: 0 }),
+  bla:       () => oppdater({ nr: 0 }),
+  spør:      v => sporEli(v),
+  flytt:     v => {
+    const [i, d] = v.split(',').map(Number), l = [...S.likt];
+    if (i + d < 0 || i + d >= l.length) return;
+    [l[i], l[i + d]] = [l[i + d], l[i]];
+    oppdater({ likt: l });
+  },
+  nullstill: () => { S = start(); tegn(); },
+};
+
+const app = document.getElementById('app');
+app.onclick = e => { const b = e.target.closest('[data-h]'); if (b && !b.disabled) HANDLINGER[b.dataset.h](b.dataset.v); };
+app.oninput = e => { if (e.target.id === 'pris') { S.maks = +e.target.value; prisTekst.textContent = kr(S.maks); } };
+app.onkeydown = e => { if (e.target.id === 'spørsmål' && e.key === 'Enter' && e.target.value.trim()) sporEli(e.target.value.trim()); };
+
+function tegn() {
+  app.innerHTML = SKJERMER[S.skjerm]();
+  document.getElementById('chat')?.scrollTo(0, 1e6);
+  const kort = document.getElementById('kort');
+  if (kort) dra(kort);
+}
+
+// Dra kortet: mer enn 110 px til høyre = liker, til venstre = nei. Ellers spretter det tilbake.
+function dra(kort) {
+  let fra = null, dx = 0;
+  const vis = () => { kort.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`; ja.style.opacity = dx / 100; nei.style.opacity = -dx / 100; };
+  kort.onpointerdown = e => { if (e.target.closest('button')) return; fra = e.clientX; kort.style.transition = 'none'; kort.setPointerCapture(e.pointerId); };
+  kort.onpointermove = e => { if (fra !== null) { dx = e.clientX - fra; vis(); } };
+  kort.onpointerup = kort.onpointercancel = () => {
+    if (fra === null) return;
+    fra = null; kort.style.transition = '';
+    if (Math.abs(dx) < 110) { dx = 0; return vis(); }
+    const liker = dx > 0; dx *= 5; vis();
+    setTimeout(() => liker ? lik(false) : HANDLINGER.nei(), 200);
+  };
+}
+
+tegn();
+</script>
+</body>
+</html>
